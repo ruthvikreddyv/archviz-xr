@@ -1,5 +1,7 @@
 # ArchViz-XR
 
+**[Open the live app](https://archviz-xr-nlp.vercel.app)** · [Try the diagram demo](https://archviz-xr-nlp.vercel.app/upload)
+
 **Adaptive Research Comprehension via Hybrid NLP-XR Visualization**
 > Upload any academic diagram. Watch it become an interactive 3D AR experience — automatically.
 
