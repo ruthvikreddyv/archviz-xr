@@ -1,5 +1,4 @@
-import { Studio } from "./Studio";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router";
+import { BrowserRouter, Routes, Route } from "react-router";
 import { Navbar } from "./components/Navbar";
 import { Hero } from "./components/Hero";
 import { Features } from "./components/Features";
@@ -69,13 +68,8 @@ function ContactPage() {
 }
 
 export default function App() {
-  return <BrowserRouter><AppRoutes /></BrowserRouter>;
-}
-
-function AppRoutes() {
-  const { pathname } = useLocation();
-  if (["/", "/demo", "/upload"].includes(pathname)) return <Studio />;
   return (
+    <BrowserRouter>
       <div className="min-h-screen">
         <Navbar />
         <Routes>
@@ -95,6 +89,6 @@ function AppRoutes() {
         </Routes>
         <Footer />
       </div>
-
+    </BrowserRouter>
   );
 }
