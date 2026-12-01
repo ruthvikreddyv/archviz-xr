@@ -4,6 +4,7 @@ ArchViz-XR FastAPI backend.
 Run from the project root:
     uvicorn backend.server:app --reload --port 8000
 """
+import os
 import json
 import shutil
 import sys
@@ -53,7 +54,7 @@ try:
     from backend.service.tutor_engine import generate_tutor_response
 except Exception:
 
-    def generate_tutor_response(question: str, level: str) -> dict:
+    def generate_tutor_response(question: str, level: str, **kwargs) -> dict:
         return {
             "answer": f"Adaptive tutor response for: {question}",
             "difficulty": level,
@@ -123,12 +124,16 @@ if AR_VIEWER_DIR.is_dir():
 
 
 def save_latest_contract(contract: dict) -> None:
+    if os.getenv("VERCEL"):
+        return  # The browser stores each visitor’s contract.
     CONTRACT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(CONTRACT_PATH, "w", encoding="utf-8") as f:
         json.dump(contract, f, indent=2, ensure_ascii=False)
 
 
 def read_latest_contract() -> dict[str, Any]:
+    if os.getenv("VERCEL"):
+        return load_demo_cache()
     if not CONTRACT_PATH.exists():
         raise HTTPException(
             status_code=404,
@@ -159,6 +164,8 @@ def validate_upload(file: UploadFile) -> str:
 
 
 def load_demo_cache() -> dict[str, Any]:
+    if os.getenv("VERCEL"):
+        return json.loads((AR_VIEWER_DIR / "contract.json").read_text(encoding="utf-8"))
     try:
         from precache_demo import load_cache
     except Exception as exc:
@@ -177,6 +184,21 @@ def load_demo_cache() -> dict[str, Any]:
 
 
 def analyze_file(file_path: str) -> dict[str, Any]:
+    if os.getenv("VERCEL") and not os.getenv("GROQ_API_KEY"):
+        from pipeline.ocr import pdf_has_text_layer
+        if not (file_path.endswith(".pdf") and pdf_has_text_layer(file_path)):
+            from io import BytesIO
+            from PIL import Image
+            from tesserocr import PyTessBaseAPI, PSM
+            from pipeline.ocr import rasterize_pdf_page
+            from main import graph_from_text
+            source = BytesIO(rasterize_pdf_page(file_path)) if file_path.endswith(".pdf") else file_path
+            with Image.open(source) as image, PyTessBaseAPI(path=str(PROJECT_ROOT / "backend" / "tessdata"), lang="eng", psm=PSM.SPARSE_TEXT) as reader:
+                reader.SetImage(image.convert("RGB"))
+                text = reader.GetUTF8Text().strip()
+            if not text:
+                raise ValueError("No readable labels found. Try a higher-resolution diagram.")
+            return graph_from_text(text, [])
     try:
         from main import run_pipeline
     except Exception as exc:
@@ -311,6 +333,8 @@ def voice_query(body: VoiceQuery) -> dict:
         tutor_response = generate_tutor_response(
             question=body.question,
             level=level,
+            node_label=next((n.get("label") for n in body.contract.get("nodes", []) if n.get("id") == body.active_node_id), body.active_node_id),
+            contract=body.contract,
         )
 
         ai_response = None

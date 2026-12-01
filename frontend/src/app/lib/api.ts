@@ -23,7 +23,7 @@ export type GraphContract = {
   quiz?: QuizQuestion[];
 };
 
-const API_BASE = import.meta.env.VITE_ARCHVIZ_API_URL || "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_ARCHVIZ_API_URL || (import.meta.env.DEV ? "http://localhost:8000" : "/api");
 const CONTRACT_STORAGE_KEY = "archviz-xr-latest-contract";
 
 type WrappedContract = GraphContract | { contract: GraphContract };
@@ -114,5 +114,5 @@ export async function askVoiceQuestion(
 }
 
 export function getArViewerUrl() {
-  return `${API_BASE}/ar/index.html`;
+  return `${API_BASE === "/api" ? "" : API_BASE}/ar/index.html`;
 }

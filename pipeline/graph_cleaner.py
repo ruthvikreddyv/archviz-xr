@@ -55,6 +55,35 @@ def clean_label(raw):
     if re.search(r"[^A-Za-z0-9\s&+/_().\-':]",label): return None
     return KNOWN_LABELS.get(_canonical_key(label),label)
 
+def relationship_quiz(nodes, edges):
+    """Ask about a recorded edge, excluding every other valid target."""
+    import random
+    labels = {node["id"]: node["label"] for node in nodes}
+    questions = []
+    used = set()
+    for edge in edges:
+        source, verb = edge["from"], edge["label"]
+        key = (source, verb)
+        if key in used:
+            continue
+        used.add(key)
+        correct = labels[edge["to"]]
+        valid = {labels[e["to"]].casefold() for e in edges
+                 if (e["from"], e["label"]) == key}
+        alternatives = list(dict.fromkeys(label for label in labels.values()
+                                          if label.casefold() not in valid))
+        if not alternatives:
+            continue
+        rng = random.Random(f"{source}/{verb}")
+        options = [correct, *rng.sample(alternatives, min(3, len(alternatives)))]
+        rng.shuffle(options)
+        questions.append({"q": f"Complete the relationship: {labels[source]} → {verb.replace('_', ' ')} → ?",
+                          "options": options, "answer": options.index(correct)})
+        if len(questions) == 5:
+            break
+    return questions
+
+
 def clean_graph(contract):
     cleaned=[]; id_map={}; seen_ids=set()
     for node in contract.get("nodes",[]):
@@ -80,4 +109,7 @@ def clean_graph(contract):
             e={"from":s,"to":t,"label":lbl}
             if "confidence" in edge: e["confidence"]=float(edge["confidence"])
             edges.append(e)
-    c=dict(contract); c["nodes"]=cleaned; c["edges"]=edges; return c
+    c = dict(contract, nodes=cleaned, edges=edges)
+    if c.get("quiz") and c["quiz"][0].get("q") == "What does each sphere represent?":
+        c["quiz"] = relationship_quiz(cleaned, edges) or c["quiz"]
+    return c

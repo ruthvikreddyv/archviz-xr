@@ -27,11 +27,12 @@ def _run_vlm_path(path):
                         "diagram_type":diagram_type,"layout":"vlm","pipeline":"vlm"})
 
 def _run_text_path(path):
+    ocr = extract_with_layout(path)
+    return graph_from_text(ocr["text"], ocr.get("layout_blocks", []))
+
+def graph_from_text(text, blocks):
     from pipeline.ner import extract as ner_extract
     from pipeline.llm import generate
-    print("Step 1/4 — OCR extraction (text-layer PDF)")
-    ocr=extract_with_layout(path); text=ocr["text"]; blocks=ocr.get("layout_blocks",[])
-    print(f"           OK {len(text.split())} words\n")
     print("Step 2/4 — NER entity + relation extraction")
     ner=ner_extract(text); entities=ner["entities"]; relations=ner["relations"]
     print(f"           OK {len(entities)} entities, {len(relations)} relations\n")

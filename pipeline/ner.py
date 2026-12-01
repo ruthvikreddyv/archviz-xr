@@ -62,20 +62,29 @@ def extract_entities(doc):
     return entities
 
 def extract_relations(doc, entity_ids):
-    relations=[]; seen=set()
-    for token in doc:
-        if token.pos_!="VERB": continue
-        subjects=[c for c in token.children if c.dep_ in ("nsubj","nsubjpass")]
-        objects=[c for c in token.children if c.dep_ in ("dobj","attr","pobj")]
-        for s in subjects:
-            for o in objects:
-                src=clean_id(s.text.strip().lower().replace(" ","_"))
-                tgt=clean_id(o.text.strip().lower().replace(" ","_"))
-                pair=(src,tgt)
-                if src in entity_ids and tgt in entity_ids and src!=tgt and pair not in seen:
-                    seen.add(pair)
-                    verb=RELATION_VERBS.get(token.lemma_,token.lemma_)
-                    relations.append({"from":src,"to":tgt,"label":verb,"confidence":0.85})
+    # Resolve grammatical heads to the whole noun phrase that became a node.
+    spans = {chunk.root.i: clean_id(chunk.text.strip().lower().replace(" ", "_"))
+             for chunk in doc.noun_chunks}
+    relations = []
+    for verb in doc:
+        if verb.pos_ != "VERB" or any(child.dep_ == "neg" for child in verb.children):
+            continue
+        sources = [child for child in verb.children if child.dep_ == "nsubj"]
+        targets = [child for child in verb.children if child.dep_ in {"dobj", "attr"}]
+        passive = [child for child in verb.children if child.dep_ == "nsubjpass"]
+        if passive:
+            sources = [obj for agent in verb.children if agent.dep_ == "agent"
+                       for obj in agent.children if obj.dep_ == "pobj"]
+            targets = passive
+        for subject in sources:
+            for source in (subject, *subject.conjuncts):
+                for obj in targets:
+                    for target in (obj, *obj.conjuncts):
+                        start, end = spans.get(source.i), spans.get(target.i)
+                        if start in entity_ids and end in entity_ids and start != end:
+                            relations.append({"from": start, "to": end,
+                                              "label": RELATION_VERBS.get(verb.lemma_, verb.lemma_),
+                                              "confidence": 0.85})
     return relations
 
 def deduplicate_and_limit(relations, max_per_source=MAX_EDGES_PER_SOURCE):
