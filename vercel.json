@@ -1,0 +1,22 @@
+{
+  "framework": null,
+  "installCommand": "cd frontend && npm ci",
+  "buildCommand": "mkdir -p backend/tessdata && curl --fail --location --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata -o backend/tessdata/eng.traineddata && cd frontend && npm run build && cp -r ../archviz-ro dist/ar",
+  "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{backend,pipeline,archviz-ro}/**",
+      "maxDuration": 120
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/|ar/|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
