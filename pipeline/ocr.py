@@ -1,6 +1,12 @@
 import base64, os, shutil
 from collections import defaultdict
-import cv2, fitz, numpy as np, pytesseract
+import fitz
+import numpy as np
+try:
+    import cv2
+    import pytesseract
+except ImportError:
+    cv2 = pytesseract = None  # Optional for the local Tesseract path.
 from PIL import Image
 
 def configure_tesseract():

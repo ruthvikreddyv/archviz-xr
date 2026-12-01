@@ -108,6 +108,8 @@ def validate_result(result,entities,relations,ocr_text=""):
                         "explanation":str(result.get("explanation",fb["explanation"])),"quiz":quiz})
 
 def generate(entities,relations,ocr_text=""):
+    if not os.getenv("GROQ_API_KEY"):
+        return fallback_result(entities, relations, "Groq API key is not configured")
     if not entities: raise ValueError("No entities provided")
     ents=entities[:MAX_CONCEPTS]; rels=relations[:MAX_EDGES]
     print(f"[LLM] Calling Groq ({MODEL}) with {len(ents)} concepts...")
