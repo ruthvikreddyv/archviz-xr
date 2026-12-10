@@ -33,17 +33,21 @@ function unwrapContract(data: WrappedContract): GraphContract {
 }
 
 export function saveContract(contract: GraphContract) {
-  localStorage.setItem(CONTRACT_STORAGE_KEY, JSON.stringify(contract));
+  try {
+    localStorage.setItem(CONTRACT_STORAGE_KEY, JSON.stringify(contract));
+  } catch {
+    // The studio can still use the graph held in React state.
+  }
 }
 
 export function loadStoredContract(): GraphContract | null {
-  const raw = localStorage.getItem(CONTRACT_STORAGE_KEY);
-  if (!raw) return null;
-
   try {
-    return JSON.parse(raw) as GraphContract;
+    const raw = localStorage.getItem(CONTRACT_STORAGE_KEY);
+    if (!raw) return null;
+    const graph = JSON.parse(raw);
+    if (!Array.isArray(graph?.nodes) || !Array.isArray(graph?.edges)) return null;
+    return graph;
   } catch {
-    localStorage.removeItem(CONTRACT_STORAGE_KEY);
     return null;
   }
 }
