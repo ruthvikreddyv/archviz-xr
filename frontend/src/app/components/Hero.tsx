@@ -96,6 +96,16 @@ const edges = points.flatMap((a,i)=>points.flatMap((b,j)=>b.group===a.group+1?[[
 function PipelinePreview() {
   const [angle,setAngle] = useState(-24);
   const [selected,select] = useState(1);
+  const [focus,setFocus] = useState<number|null>(null);
+  const [flow,setFlow] = useState(false);
+  function inspect(id:number|null) {
+    setFocus(id);
+    if(id!==null) select(points[id].group);
+  }
+  function nodeName(id:number) {
+    const layer=points[id].group;
+    return layers[layer].name+" "+(id-points.findIndex(p=>p.group===layer)+1);
+  }
   const origin = useRef<{x:number;angle:number}|null>(null);
   const theta = angle * Math.PI / 180;
   const projected = points.map(({x,y,z,group},id)=>{
@@ -112,12 +122,13 @@ function PipelinePreview() {
           <h2 className="mt-1 text-lg font-semibold">10 nodes · 25 connections</h2>
         </div>
         <button type="button" className="rounded-lg border border-primary/40 p-3 text-primary"
-          aria-label="Reset graph view" onClick={()=>{setAngle(-24);select(1)}}><RotateCcw size={18}/></button>
+          aria-label="Reset graph view" onClick={()=>{setAngle(-24);select(1);inspect(null);setFlow(false)}}><RotateCcw size={18}/></button>
       </div>
-      <svg viewBox="0 0 440 316" role="img" aria-label="Three inputs connected to five hidden nodes and two outputs"
+      <svg viewBox="0 0 440 316" role="group" aria-label="Neural network. Select a node or drag to rotate."
         style={{display:"block",width:"100%",touchAction:"pan-y pinch-zoom",cursor:"grab",background:"radial-gradient(ellipse,#37338255,transparent 70%)"}}
         onPointerDown={e=>{
           if(!e.isPrimary || e.button!==0)return;
+          if((e.target as Element).closest('[data-point]')) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           origin.current={x:e.clientX,angle};
         }}
@@ -126,6 +137,15 @@ function PipelinePreview() {
           setAngle(Math.max(-180,Math.min(180,Math.round(origin.current.angle+(e.clientX-origin.current.x)*.8))));
         }}
         onLostPointerCapture={()=>{origin.current=null}}>
+        <style>{`
+          .xr-point {cursor:pointer;outline:none}
+          .xr-point:focus-visible .target,.xr-point:hover .target {stroke:white;stroke-width:2px}
+          .xr-signal {stroke-dasharray:4 17;stroke-linecap:round}
+          @media(prefers-reduced-motion:no-preference){
+            .xr-signal {animation:signal-travel 1s linear infinite}
+            @keyframes signal-travel {to{stroke-dashoffset:-42}}
+          }
+        `}</style>
         <defs>
           {layers.map((layer,i)=><radialGradient key={i} id={"sphere"+i} cx="32%" cy="25%" r="78%">
             <stop stopColor="white"/><stop offset=".35" stopColor={layer.color}/><stop offset="1" stopColor="#252052"/>
@@ -135,13 +155,21 @@ function PipelinePreview() {
         <rect width="440" height="316" fill="url(#netGrid)"/>
         {edges.map(([i,j])=>{
           const a=projected[i],b=projected[j];
-          const active=a.group===selected||b.group===selected;
-          return <line key={i+"-"+j} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-            stroke={layers[a.group].color} strokeWidth={active?1.5:1} opacity={active ? .62 : .13}/>;
+          const active=focus===null ? a.group===selected||b.group===selected : i===focus||j===focus;
+          const ends={x1:a.x,y1:a.y,x2:b.x,y2:b.y};
+          return <g key={i+"-"+j} pointerEvents="none">
+            <line {...ends} stroke={layers[a.group].color} strokeWidth={active?2:1} opacity={active ? .75 : .1}/>
+            {active&&flow&&<line {...ends} stroke="white" strokeWidth="2" className="xr-signal"/>}
+          </g>;
         })}
         {projected.slice().sort((a,b)=>a.depth-b.depth).map(n=>
-          <g key={n.id} transform={"translate("+n.x+" "+n.y+")"}>
-            {n.group===selected&&<circle r={n.r+6} stroke={layers[n.group].color} fill="none" opacity=".5"/>}
+          <g key={n.id} data-point={n.id} className="xr-point" role="button" tabIndex={0}
+            aria-label={nodeName(n.id)} aria-pressed={focus===n.id}
+            onClick={()=>inspect(focus===n.id?null:n.id)}
+            onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inspect(focus===n.id?null:n.id)}}}
+            transform={"translate("+n.x+" "+n.y+")"}>
+            <circle className="target" r={n.r+9} fill="transparent"/>
+            {(focus===null?n.group===selected:n.id===focus)&&<circle r={n.r+6} stroke={layers[n.group].color} fill="none" opacity=".5"/>}
             <circle r={n.r} fill={"url(#sphere"+n.group+")"} stroke={layers[n.group].color}/>
           </g>)}
       </svg>
@@ -152,12 +180,22 @@ function PipelinePreview() {
       </label>
       <div className="mt-5 flex gap-2">
         {layers.map((layer,i)=><button key={layer.name} type="button" aria-pressed={selected===i}
-          onClick={()=>select(i)} className="flex-1 rounded-lg border py-3 text-sm"
+          onClick={()=>{inspect(null);select(i)}} className="flex-1 rounded-lg border py-3 text-sm"
           style={{color:selected===i?"#101326":layer.color,borderColor:layer.color,background:selected===i?layer.color:"transparent"}}>
           {layer.name}
         </button>)}
       </div>
-      <p aria-live="polite" className="mt-4 text-sm text-slate-300" style={{minHeight:"4.5em"}}>{layers[selected].text}</p>
+      <div className="mt-3 flex flex-wrap gap-2 text-sm">
+        <button type="button" aria-pressed={flow} onClick={()=>setFlow(!flow)}
+          className="rounded-lg border border-primary/40 px-3 py-2 text-primary">
+          {flow?"Hide signal paths":"Trace signals"}
+        </button>
+        <button type="button" onClick={()=>inspect(focus===null?points.findIndex(p=>p.group===selected):(focus+1)%points.length)}
+          className="rounded-lg border border-primary/40 px-3 py-2 text-white">
+          {focus===null?"Inspect a node":"Next node →"}
+        </button>
+      </div>
+      <p aria-live="polite" className="mt-4 text-sm text-slate-300" style={{minHeight:"4.5em"}}>{focus===null?layers[selected].text+" Select a node to isolate its connections.":nodeName(focus)+" · "+edges.filter(([,j])=>j===focus).length+" incoming · "+edges.filter(([i])=>i===focus).length+" outgoing. Select a layer to see all its connections."}</p>
     </section>
   );
 }
