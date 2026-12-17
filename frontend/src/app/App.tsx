@@ -86,7 +86,7 @@ export default function App() {
           <Route path="/results" element={<ResultsScreen />} />
           <Route path="/graph-viewer" element={<GraphViewer />} />
           <Route path="/settings" element={<Settings />} />
-        </Routes>
+        <Route path="*" element={<main className="px-8 py-32 text-center"><h1>Page unavailable</h1><Link to="/">Return to ArchViz-XR →</Link></main>} /></Routes>
         <Footer />
       </div>
     </BrowserRouter>

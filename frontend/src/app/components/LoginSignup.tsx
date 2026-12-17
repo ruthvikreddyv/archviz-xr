@@ -13,13 +13,13 @@ export function LoginSignup({ mode = "login" }: { mode?: "login" | "signup" }) {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 pt-16">
-      <motion.div
+      <motion.div key={mode}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
         className="w-full max-w-md"
       >
-        <div className="glass-panel rounded-2xl p-8 neon-border">
+        <div className="studio-auth glass-panel rounded-2xl p-8 neon-border">
           {/* Header */}
           <div className="text-center mb-8">
             <h2 className="text-3xl font-bold mb-2">
