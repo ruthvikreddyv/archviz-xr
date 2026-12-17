@@ -71,7 +71,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="min-h-screen">
-        <Navbar />
+        <Navbar /><div style={{paddingTop:64}}><div className="rv-bar"><span>Ruthvik Reddy</span><a href="https://ruthvik-portfolio-gules.vercel.app/#projects" target="_blank" rel="noopener noreferrer">Portfolio <span aria-hidden="true">↗</span></a></div></div>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/features" element={<Features />} />

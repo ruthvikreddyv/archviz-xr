@@ -10,14 +10,14 @@ import { motion } from "motion/react";
 
 export function Hero() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
+    <div className="xr-lab relative min-h-screen flex items-center justify-center overflow-hidden pt-4">
       <div className="absolute inset-0 opacity-30">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl animate-pulse" />
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary/20 rounded-full blur-3xl animate-pulse delay-1000" />
         <div className="absolute top-1/2 right-1/3 w-64 h-64 bg-neon-pink/20 rounded-full blur-3xl animate-pulse delay-500" />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -27,20 +27,20 @@ export function Hero() {
           >
             <div className="inline-block">
               <span className="px-4 py-2 rounded-full bg-gradient-to-r from-primary/20 to-secondary/20 border border-primary/30 text-sm">
-                AI-Powered Research Comprehension
+                NEURAL NETWORK LAB
               </span>
             </div>
 
             <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold leading-tight">
-              Explore research{" "}
+              From a diagram to a{" "}
               <span className="bg-gradient-to-r from-primary via-secondary to-neon-pink bg-clip-text text-transparent neon-glow">
-                diagrams
+                working graph
               </span>{" "}
-              in depth
+              .
             </h1>
 
             <p className="text-lg text-muted-foreground max-w-xl">
-              Upload a diagram to explore its labels and connections as a knowledge graph. Try rotating the example to see how the layers connect.
+              Change the hidden layer, rotate the network or select a node to trace its connections. Upload your own diagram to explore its structure.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4">
@@ -81,23 +81,24 @@ export function Hero() {
 
 
 // A small fully connected network. Rotate world coordinates before perspective projection.
-const layers = [
+function PipelinePreview() {
+  const [width,resize]=useState(5);
+  const layers = [
   { name:"Input", color:"#54e6ff", count:3, text:"Three input nodes pass features to every hidden node." },
-  { name:"Hidden", color:"#b499ff", count:5, text:"Five hidden nodes combine the inputs and pass their activations forward." },
+  { name:"Hidden", color:"#b499ff", count:width, text:width+" hidden nodes combine the inputs and pass their activations forward." },
   { name:"Output", color:"#ff90cd", count:2, text:"Two output nodes receive the hidden activations and produce scores." },
 ];
 const points = layers.flatMap((layer,group) =>
   Array.from({length:layer.count},(_,i)=>({
-    group, x:(group-1)*124, y:(i-(layer.count-1)/2)*51, z:(i%2 ? 1 : -1)*40
+    group, x:(group-1)*124, y:(i-(layer.count-1)/2)*(group===1?Math.min(51,202/(width-1)):51), z:(i%2 ? 1 : -1)*40
   }))
 );
 const edges = points.flatMap((a,i)=>points.flatMap((b,j)=>b.group===a.group+1?[[i,j]]:[]));
 
-function PipelinePreview() {
   const [angle,setAngle] = useState(-24);
   const [selected,select] = useState(1);
   const [focus,setFocus] = useState<number|null>(null);
-  const [flow,setFlow] = useState(false);
+  const [flow,setFlow] = useState(true);
   function inspect(id:number|null) {
     setFocus(id);
     if(id!==null) select(points[id].group);
@@ -119,10 +120,10 @@ function PipelinePreview() {
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-xs uppercase tracking-widest text-primary">Example network</p>
-          <h2 className="mt-1 text-lg font-semibold">10 nodes · 25 connections</h2>
+          <h2 className="mt-1 text-lg font-semibold">{points.length} nodes · {edges.length} connections</h2>
         </div>
         <button type="button" className="rounded-lg border border-primary/40 p-3 text-primary"
-          aria-label="Reset graph view" onClick={()=>{setAngle(-24);select(1);inspect(null);setFlow(false)}}><RotateCcw size={18}/></button>
+          aria-label="Reset graph view" onClick={()=>{setAngle(-24);select(1);inspect(null);setFlow(true);resize(5)}}><RotateCcw size={18}/></button>
       </div>
       <svg viewBox="0 0 440 316" role="group" aria-label="Neural network. Select a node or drag to rotate."
         style={{display:"block",width:"100%",touchAction:"pan-y pinch-zoom",cursor:"grab",background:"radial-gradient(ellipse,#37338255,transparent 70%)"}}
@@ -173,7 +174,7 @@ function PipelinePreview() {
             <circle r={n.r} fill={"url(#sphere"+n.group+")"} stroke={layers[n.group].color}/>
           </g>)}
       </svg>
-      <label className="flex items-center gap-3 text-sm">Rotate
+      <label className="flex items-center gap-3 text-sm">Hidden nodes<input type="range" className="flex-1 min-w-0" min="2" max="9" value={width} onChange={e=>{inspect(null);select(1);resize(+e.target.value)}}/><b>{width}</b></label><label className="flex items-center gap-3 text-sm">Rotate
         <input className="min-w-0 flex-1" style={{accentColor:"#54e6ff"}} type="range" min="-180" max="180"
           value={angle} onChange={e=>setAngle(Number(e.target.value))}/>
         <span className="w-12 text-right">{angle}°</span>
