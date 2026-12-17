@@ -34,9 +34,8 @@ export function Hero() {
             <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold leading-tight">
               From a diagram to a{" "}
               <span className="bg-gradient-to-r from-primary via-secondary to-neon-pink bg-clip-text text-transparent neon-glow">
-                working graph
-              </span>{" "}
-              .
+                working graph.
+              </span>
             </h1>
 
             <p className="text-lg text-muted-foreground max-w-xl">
