@@ -1,3 +1,41 @@
 @import './fonts.css';
 @import './tailwind.css';
 @import './theme.css';
+
+
+/* Depth is confined to decorative layers so controls retain their hit areas. */
+body{isolation:isolate}
+body::before,body::after{content:"";pointer-events:none;position:fixed;z-index:-1;inset:0}
+body::before{background:radial-gradient(ellipse at 8% 16%,#142e56,transparent 49%),radial-gradient(ellipse at 94% 75%,#311c4c,transparent 48%),#080d24}
+body::after{background-image:radial-gradient(circle,#6bcaff38 1px,transparent 1.3px);background-size:32px 32px;mask-image:linear-gradient(105deg,#000,transparent 50%,#000)}
+:is(.glass-panel,.quiz-card,.map-node,.inspector){box-shadow:inset 0 1px #ffffff22,0 3px 0 #6bcaff20,0 15px 35px -21px #00132977}
+@media(prefers-reduced-motion:no-preference){
+ body::before{background-size:113% 116%;animation:ambientDrift 18s ease-in-out infinite alternate}
+ body::after{animation:latticeDrift 28s ease-in-out infinite alternate}
+ @keyframes ambientDrift{to{background-position:100% 92%}}
+ @keyframes latticeDrift{to{background-position:64px 32px}}
+ @keyframes settleIn{from{opacity:.45;translate:0 10px}}
+ @keyframes floatBadge{to{transform:perspective(430px) translateY(-5px) rotateX(8deg) rotateY(21deg) rotateZ(5deg)}}
+ @media(hover:hover){:is(.glass-panel,.quiz-card,.map-node,.inspector):hover{box-shadow:inset 0 1px #ffffff38,0 4px 0 #6bcaff44,0 18px 44px -20px #00132966}}
+}
+@media print{body::before,body::after{display:none}}
+
+#root>.min-h-screen {isolation:isolate}
+#root .glass-panel{border-color:#83baff40;background:linear-gradient(135deg,#192b45d9,#100e27dc)}
+#root .studio{background:radial-gradient(ellipse at 80% 20%,#e3dcfa,transparent 55%),linear-gradient(120deg,#d6f5ef,#f6f6f0)}
+#root .studio .canvas{background-image:radial-gradient(#4c766633 1px,transparent 1px);background-size:24px 24px}
+@media(prefers-reduced-motion:no-preference){
+ #root .studio,.inspector,.quiz-card,#root .glass-panel{animation:settleIn .42s ease-out}
+ #root .map-node:hover{box-shadow:0 5px #80d7c8,0 12px 24px #173a3340}
+ #root .glass-panel button{transition:filter .25s,translate .25s}
+ #root .glass-panel button:enabled:hover{filter:brightness(1.2);translate:0 -2px}
+}
+:is(#root h1:not(.text-5xl))::before{
+ content:"";display:inline-block;vertical-align:middle;flex:none;
+ width:43px;height:43px;margin:5px 16px 10px 3px;border-radius:26%;
+ background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M30%2010L12%2046H52L30%2010%20M12%2046L31%2033%2052%2046%20M31%2033V10%22%20stroke%3D%22%23253889%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E") center/86% no-repeat,linear-gradient(145deg,#ffffffa8,transparent 58%,#0001),#99d6ff;
+ box-shadow:inset 1px 2px 1px #fffb,0 3px #99d6ff,0 6px #25388988,0 10px 14px #07182926;
+ transform:perspective(430px) rotateY(-20deg) rotateZ(-9deg);pointer-events:none
+}
+@media(prefers-reduced-motion:no-preference){:is(#root h1:not(.text-5xl))::before{animation:floatBadge 4.6s ease-in-out infinite alternate}}
+@media(max-width:540px){:is(#root h1:not(.text-5xl))::before{width:35px;height:35px;margin-right:10px}}
