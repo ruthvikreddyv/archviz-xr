@@ -251,8 +251,8 @@ a.rr-orbit:is(:hover,:focus-visible)::before { opacity:1; transform:translate(0,
   </div>
   <div id="ctrl-block">
     <button class="ctrl-btn active" id="btn-rotate" onclick="toggleRotate()"><span class="ctrl-icon">⟳</span>Auto</button>
-    <button class="ctrl-btn" onclick="resetCam()"><span class="ctrl-icon">⌂</span>Reset</button>
-    <button class="ctrl-btn" onclick="toggleExp()"><span class="ctrl-icon">◎</span>Info</button>
+    <button class="ctrl-btn" title="Reset view (R)" onclick="resetCam()"><span class="ctrl-icon">⌂</span>Reset</button>
+    <button class="ctrl-btn" title="Info (I)" onclick="toggleExp()"><span class="ctrl-icon">◎</span>Info</button>
   </div>
 </div>
 
@@ -924,5 +924,11 @@ updateCamera();
 animate();
 loadData();
 </script>
-</body>
+<script>
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.target.closest('input,textarea,select,[contenteditable]'))return;
+ if(e.key.toLowerCase()==='r')resetCam();
+ if(e.key.toLowerCase()==='i')toggleExp();
+});
+</script></body>
 </html>
