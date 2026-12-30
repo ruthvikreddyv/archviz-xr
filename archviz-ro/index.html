@@ -600,10 +600,13 @@ function buildGraph(data){
     const lbl = document.createElement('div');
     lbl.className = 'lbl';
     lbl.id = 'lbl-'+n.id;
-    lbl.innerHTML = `
-      <div class="lbl-dot" style="background:${col.css}"></div>
-      <div class="lbl-pill">${n.label}</div>
-    `;
+    const dot = document.createElement('div');
+    dot.className = 'lbl-dot';
+    dot.style.background = col.css;
+    const pill = document.createElement('div');
+    pill.className = 'lbl-pill';
+    pill.textContent = n.label;
+    lbl.append(dot, pill);
     document.getElementById('labels').appendChild(lbl);
   });
 
@@ -672,20 +675,36 @@ function selectNode(id){
 
   // Connections
   const edges = contract.edges.filter(e=>e.from===id||e.to===id);
-  const nodeMap = {};
-  contract.nodes.forEach(n=>nodeMap[n.id]=n);
-
+  const nodeMap = new Map(contract.nodes.map(n => [n.id, n]));
   const edgesEl = document.getElementById('ip-edges');
-  edgesEl.innerHTML = edges.map(edge=>{
-    const isOut = edge.from===id;
-    const other = nodeMap[isOut?edge.to:edge.from];
-    const ocol = COL[other?.type]||COL.default;
-    return `<div class="ip-edge">
-      <span class="ip-edge-dir" style="color:${isOut?col.css:'var(--text-dim)'}">${isOut?'→':'←'}</span>
-      <span class="ip-edge-name" style="color:${ocol.css}">${other?.label||'unknown'}</span>
-      <span class="ip-edge-lbl">${edge.label||''}</span>
-    </div>`;
-  }).join('') || '<div class="ip-desc" style="color:var(--text-dim)">No connections</div>';
+  edgesEl.replaceChildren();
+  if (!edges.length) {
+    const empty = document.createElement('div');
+    empty.className = 'ip-desc';
+    empty.style.color = 'var(--text-dim)';
+    empty.textContent = 'No connections';
+    edgesEl.append(empty);
+  }
+  for (const edge of edges) {
+    const isOut = edge.from === id;
+    const other = nodeMap.get(isOut ? edge.to : edge.from);
+    const ocol = COL[other?.type] || COL.default;
+    const row = document.createElement('div');
+    row.className = 'ip-edge';
+    const direction = document.createElement('span');
+    direction.className = 'ip-edge-dir';
+    direction.style.color = isOut ? col.css : 'var(--text-dim)';
+    direction.textContent = isOut ? '→' : '←';
+    const name = document.createElement('span');
+    name.className = 'ip-edge-name';
+    name.style.color = ocol.css;
+    name.textContent = other?.label || 'unknown';
+    const label = document.createElement('span');
+    label.className = 'ip-edge-lbl';
+    label.textContent = edge.label || '';
+    row.append(direction, name, label);
+    edgesEl.append(row);
+  }
 
   document.getElementById('infopanel').classList.add('visible');
 
@@ -744,14 +763,20 @@ function renderQuiz(){
   const q=quiz[qIdx];
   document.getElementById('quiz-q-num').textContent=`Question ${qIdx+1} of ${quiz.length}`;
   document.getElementById('quiz-q').textContent=q.q;
-  document.getElementById('quiz-opts').innerHTML=q.options.map((opt,i)=>{
-    let cls='';
-    if(qAnswered[qIdx]!=null){
-      if(i===q.answer) cls='correct';
-      else if(qAnswered[qIdx]===i) cls='wrong';
+  const activeQuestion = qIdx;
+  const options = q.options.map((opt, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quiz-opt';
+    if (qAnswered[activeQuestion] != null) {
+      if (i === q.answer) button.classList.add('correct');
+      else if (qAnswered[activeQuestion] === i) button.classList.add('wrong');
     }
-    return `<button class="quiz-opt ${cls}" onclick="answerQuiz(${qIdx},${i},${q.answer})">${opt}</button>`;
-  }).join('');
+    button.textContent = opt;
+    button.addEventListener('click', () => answerQuiz(activeQuestion, i, q.answer));
+    return button;
+  });
+  document.getElementById('quiz-opts').replaceChildren(...options);
   document.getElementById('quiz-progress').innerHTML=quiz.map((_,i)=>
     `<div class="quiz-dot ${i<qIdx||(i===qIdx&&qAnswered[qIdx]!=null)?'done':''}"></div>`
   ).join('');

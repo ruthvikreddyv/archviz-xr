@@ -48,7 +48,7 @@ Open [the frontend](http://localhost:5173), use the Transformer demo, or upload 
 | `GET /health` | Check that the backend is responding |
 | `GET /demo` | Load the Transformer example from the demo cache |
 | `POST /analyze` | Analyze a multipart upload with a `file` field |
-| `GET /contract` | Retrieve the latest saved graph contract |
+| `GET /contract` | Load the bundled graph, or the latest graph in explicitly enabled local sharing mode |
 | `POST /voice-query` | Ask a question with the active node and contract as context |
 
 ~~~bash
@@ -64,6 +64,8 @@ python -m pytest
 | [frontend/](frontend/) | React and Vite interface |
 | [archviz-ro/](archviz-ro/) | Three.js and WebXR viewer assets |
 | [tests/](tests/) | Pipeline tests |
+
+An uploaded diagram is available in the current browser’s workspace. The standalone API serves the bundled demo by default. Set `ARCHVIZ_SHARED_LOCAL_CONTRACT=1` only for private single-user local use if you need the older shared-file workflow. Leave it disabled on shared or remotely accessible servers.
 
 ## Team
 

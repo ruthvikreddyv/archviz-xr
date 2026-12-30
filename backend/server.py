@@ -6,16 +6,20 @@ Run from the project root:
 """
 import os
 import json
-import shutil
+import logging
+import math
 import sys
 import tempfile
 from pathlib import Path
+
+import fitz
+from PIL import Image
 from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -81,6 +85,19 @@ ALLOWED_CONTENT_TYPES = {
     "application/pdf",
 }
 ALLOWED_EXTENSIONS = {".jpeg", ".jpg", ".png", ".pdf"}
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+MAX_IMAGE_PIXELS = 20_000_000
+MAX_PDF_PAGES = 30
+LOGGER = logging.getLogger(__name__)
+
+
+@app.middleware("http")
+async def protect_api_responses(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.method == "POST" or request.url.path.removeprefix("/api") in {"/contract", "/graph-summary"}:
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 # ==============================
 # CORS
@@ -123,17 +140,21 @@ if AR_VIEWER_DIR.is_dir():
 # ==============================
 
 
+def shared_local_contract_enabled() -> bool:
+    return not os.getenv("VERCEL") and os.getenv("ARCHVIZ_SHARED_LOCAL_CONTRACT") == "1"
+
+
 def save_latest_contract(contract: dict) -> None:
-    if os.getenv("VERCEL"):
-        return  # The browser stores each visitor’s contract.
+    if not shared_local_contract_enabled():
+        return
     CONTRACT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(CONTRACT_PATH, "w", encoding="utf-8") as f:
         json.dump(contract, f, indent=2, ensure_ascii=False)
 
 
 def read_latest_contract() -> dict[str, Any]:
-    if os.getenv("VERCEL"):
-        return load_demo_cache()
+    if not shared_local_contract_enabled():
+        return json.loads((AR_VIEWER_DIR / "contract.json").read_text(encoding="utf-8"))
     if not CONTRACT_PATH.exists():
         raise HTTPException(
             status_code=404,
@@ -161,6 +182,25 @@ def validate_upload(file: UploadFile) -> str:
         )
 
     return suffix
+
+
+def validate_document(path: str, suffix: str) -> None:
+    try:
+        if suffix == ".pdf":
+            with fitz.open(path) as document:
+                if not document.is_pdf or document.needs_pass or not 0 < len(document) <= MAX_PDF_PAGES:
+                    raise ValueError
+                first_page = document[0].rect
+                if math.ceil(first_page.width * 200 / 72) * math.ceil(first_page.height * 200 / 72) > MAX_IMAGE_PIXELS:
+                    raise ValueError
+        else:
+            with Image.open(path) as image:
+                expected_format = "PNG" if suffix == ".png" else "JPEG"
+                if image.format != expected_format or image.width * image.height > MAX_IMAGE_PIXELS:
+                    raise ValueError
+                image.verify()
+    except (OSError, RuntimeError, ValueError, Image.DecompressionBombError) as error:
+        raise HTTPException(422, "Unsupported, malformed, or oversized diagram") from error
 
 
 def load_demo_cache() -> dict[str, Any]:
@@ -202,10 +242,8 @@ def analyze_file(file_path: str) -> dict[str, Any]:
     try:
         from main import run_pipeline
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Could not load analysis pipeline: {exc}",
-        ) from exc
+        LOGGER.error("Analysis pipeline import failed (%s)", type(exc).__name__)
+        raise HTTPException(500, "Analysis pipeline unavailable") from exc
 
     return run_pipeline(file_path)
 
@@ -282,34 +320,35 @@ def graph_summary() -> dict:
 
 
 @app.post("/analyze")
-async def analyze(file: UploadFile = File(...)) -> dict:
+def analyze(file: UploadFile = File(...)) -> dict:
     suffix = validate_upload(file)
+    if file.size is not None and file.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Diagram must be at most 4 MB")
+    payload = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(payload) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Diagram must be at most 4 MB")
+    if not payload:
+        raise HTTPException(422, "Diagram file is empty")
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        shutil.copyfileobj(file.file, tmp)
-        tmp_path = tmp.name
-
+    tmp_path = None
     try:
-        contract = analyze_file(tmp_path)
-        contract = clean_graph(contract)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            tmp_path = tmp.name
+            tmp.write(payload)
+        validate_document(tmp_path, suffix)
+        contract = clean_graph(analyze_file(tmp_path))
         save_latest_contract(contract)
-
-        return {
-            "status": "success",
-            "filename": file.filename,
-            "contract": contract,
-        }
+        return {"status": "success", "filename": file.filename, "contract": contract}
     except HTTPException:
         raise
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(422, "A readable diagram could not be extracted") from exc
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Pipeline error: {exc}",
-        ) from exc
+        LOGGER.error("Diagram analysis failed (%s)", type(exc).__name__)
+        raise HTTPException(500, "Diagram analysis failed") from exc
     finally:
-        Path(tmp_path).unlink(missing_ok=True)
+        if tmp_path:
+            Path(tmp_path).unlink(missing_ok=True)
 
 
 # ==============================
@@ -318,8 +357,8 @@ async def analyze(file: UploadFile = File(...)) -> dict:
 
 
 class VoiceQuery(BaseModel):
-    question: str
-    active_node_id: str
+    question: str = Field(min_length=1, max_length=1000)
+    active_node_id: str = Field(min_length=1, max_length=160)
     contract: dict
 
 
@@ -368,4 +407,5 @@ def voice_query(body: VoiceQuery) -> dict:
             "ai_response": ai_response,
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        LOGGER.error("Voice query failed (%s)", type(exc).__name__)
+        raise HTTPException(500, "Could not answer the question") from exc
