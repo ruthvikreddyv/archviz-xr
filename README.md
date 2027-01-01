@@ -25,6 +25,7 @@ Use Python 3.12 and Node.js 22. Install Tesseract OCR and put it on your PATH, o
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m spacy download en_core_web_sm
 python precache_demo.py transformer.jpeg
 python -m uvicorn backend.server:app --reload --port 8000
 ~~~

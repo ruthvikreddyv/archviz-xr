@@ -32,6 +32,12 @@ def is_supported_label(label,entities,ocr_text=""):
     lt=_token_set(label)
     if not lt: return False
     et={t for e in entities for t in _token_set(str(e.get("label","")))}
+    # Accept a common architectural qualifier only after a known concept label.
+    label_words = re.findall(r"[a-z0-9]+", label.lower())
+    if label_words and label_words[-1] in {"block", "layer", "stack"}:
+        concept = _token_set(" ".join(label_words[:-1]))
+        if concept and any(concept == _token_set(str(e.get("label", ""))) for e in entities):
+            return True
     ot=_token_set(ocr_text) if ocr_text else set()
     src=et|ot
     if not src: return False
@@ -108,9 +114,9 @@ def validate_result(result,entities,relations,ocr_text=""):
                         "explanation":str(result.get("explanation",fb["explanation"])),"quiz":quiz})
 
 def generate(entities,relations,ocr_text=""):
+    if not entities: raise ValueError("No entities provided")
     if not os.getenv("GROQ_API_KEY"):
         return fallback_result(entities, relations, "Groq API key is not configured")
-    if not entities: raise ValueError("No entities provided")
     ents=entities[:MAX_CONCEPTS]; rels=relations[:MAX_EDGES]
     print(f"[LLM] Calling Groq ({MODEL}) with {len(ents)} concepts...")
     last=""
